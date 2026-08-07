@@ -23,8 +23,11 @@
         let
           sources = builtins.fromJSON (builtins.readFile ./sources.json);
           orion-browser = pkgs.callPackage ./orion-browser.nix {
-            inherit (sources.${system}) hash url;
-            inherit (sources) version;
+            inherit (sources.${system}) arch commit;
+            inherit (sources) version appId;
+            inherit (sources.remote) branch;
+            remoteName = sources.remote.name;
+            remoteUrl = sources.remote.flatpakrepo;
           };
         in
         {
