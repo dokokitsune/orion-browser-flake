@@ -1,23 +1,29 @@
 # Orion Browser
 
-This is my Orion Browser nix flake for Linux. This is just a flatpak wrapper for the official Orion Browser beta flatpak bundle.
-> [!CAUTION]
-> This is a very early beta of Orion Browser. Any bugs you find should be reported to the Orion team at: <br> [https://orionfeedback.org/t/desktop-linux](https://orionfeedback.org/t/desktop-linux).
+> [!IMPORTANT]
+> Kagi ceased development of Orion for Linux on October 2nd, 2026, and passed development on to [DoublOne Studios](https://github.com/DoublOne-Studios/orion-linux).
 
-> [!NOTE]
-> Launching for the first time will take some time as the flatpak dependencies install. 
+A Nix flake that builds [Orion Browser for Linux](https://github.com/DoublOne-Studios/orion-linux) natively from source using `nixpkgs` system dependencies (GTK4, libadwaita, WebKitGTK 6.0, GStreamer, etc.) — no Flatpak required.
+
+> [!CAUTION]
+> Orion for Linux is still early, experimental software. Report browser bugs upstream at [DoublOne-Studios/orion-linux](https://github.com/DoublOne-Studios/orion-linux/issues), and Nix packaging or build issues in this repository.
 
 ## Supported Architectures
 - `x86_64-linux`
 - `aarch64-linux`
 
-
 ## Installation
+
+Add this flake to your NixOS configuration:
+
 ```nix
 {
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    orion-browser.url = "github:dokokitsune/orion-browser-flake";
+    orion-browser = {
+      url = "github:dokokitsune/orion-browser-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = { nixpkgs, orion-browser, ... }: {
@@ -27,11 +33,42 @@ This is my Orion Browser nix flake for Linux. This is just a flatpak wrapper for
         ./configuration.nix
         ({ pkgs, ... }: {
           environment.systemPackages = [
-            orion-browser.packages.${pkgs.system}.default
+            orion-browser.packages.${pkgs.stdenv.hostPlatform.system}.default
           ];
         })
       ];
     };
   };
 }
+```
+
+> [!IMPORTANT]
+> Keep `inputs.nixpkgs.follows = "nixpkgs";`. Orion must be built against the same Mesa version as your system's graphics drivers. Without it, the flake's pinned `nixpkgs` can drift from your system's, causing pages to crash with `Could not create default EGL display: EGL_BAD_PARAMETER`.
+
+## Running Directly
+
+You can also run Orion directly without installing it:
+
+```bash
+nix run github:dokokitsune/orion-browser-flake
+```
+
+If your system uses a different `nixpkgs` revision than the flake's `flake.lock`, override the `nixpkgs` input to avoid Mesa/EGL mismatches:
+
+```bash
+nix run --override-input nixpkgs nixpkgs github:dokokitsune/orion-browser-flake
+```
+
+## Flake Outputs
+
+- `packages.<system>.default` / `packages.<system>.orion-browser`: Orion Browser built from source, providing the `orion-browser` binary, `com.kagi.Orion.native` desktop entry, and icons.
+- `packages.<system>.reflect-cpp`: `reflect-cpp` C++20 serialization library packaged as a build dependency.
+- `apps.<system>.default`: Launches `orion-browser`.
+
+## Updating
+
+Upstream source is tracked via the `orion-linux` flake input, and version metadata is stored in `sources.json` (with the commit date appended automatically). To pull the latest upstream commit:
+
+```bash
+nix flake update orion-linux
 ```
