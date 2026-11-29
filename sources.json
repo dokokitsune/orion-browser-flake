@@ -1,18 +1,9 @@
 {
-  "version": "0.4.1",
-  "appId": "com.kagi.Orion",
-  "remote": {
-    "name": "orion-beta",
-    "flatpakrepo": "https://flatpak.orionbrowser.com/orion-beta.flatpakrepo",
-    "repo": "https://flatpak.orionbrowser.com/repo/beta/",
-    "branch": "beta"
+  "orion-browser": {
+    "version": "0.4.3"
   },
-  "x86_64-linux": {
-    "arch": "x86_64",
-    "commit": "34e7167b0cd363a8061593c7f097b7e611d10752274543af75c8907a67204947"
-  },
-  "aarch64-linux": {
-    "arch": "aarch64",
-    "commit": "2f93cfaa1d320c169dffb833332eedbc8c1b45051ee2fcdd389b9bd8f6f26bd4"
+  "reflect-cpp": {
+    "version": "0.27.1",
+    "hash": "sha256-+2EUMQQVfw3k/bkrGJqw9zBlKJ9aXP4ZN4wPZmhDBFc="
   }
 }
