@@ -3,7 +3,7 @@
 > [!IMPORTANT]
 > Kagi ceased development of Orion for Linux on October 2nd, 2026, and passed development on to [DoublOne Studios](https://github.com/DoublOne-Studios/orion-linux).
 
-A Nix flake that builds [Orion Browser for Linux](https://github.com/DoublOne-Studios/orion-linux) natively from source using `nixpkgs` system dependencies (GTK4, libadwaita, WebKitGTK 6.0, GStreamer, etc.) — no Flatpak required.
+A Nix flake that builds [Orion Browser for Linux](https://github.com/DoublOne-Studios/orion-linux) natively from source using `nixpkgs` system dependencies (GTK4, libadwaita, WebKitGTK 6.0, GStreamer, etc.).
 
 > [!CAUTION]
 > Orion for Linux is still early, experimental software. Report browser bugs upstream at [DoublOne-Studios/orion-linux](https://github.com/DoublOne-Studios/orion-linux/issues), and Nix packaging or build issues in this repository.
