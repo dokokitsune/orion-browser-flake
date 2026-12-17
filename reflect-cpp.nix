@@ -45,7 +45,9 @@ stdenv.mkDerivation (finalAttrs: {
   meta = {
     description = "C++-20 library for fast serialization, deserialization and validation using reflection";
     homepage = "https://github.com/getml/reflect-cpp";
+    changelog = "https://github.com/getml/reflect-cpp/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.mit;
+    sourceProvenance = [ lib.sourceTypes.fromSource ];
     platforms = lib.platforms.linux;
   };
 })
