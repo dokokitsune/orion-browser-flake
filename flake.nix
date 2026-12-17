@@ -7,31 +7,36 @@
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";
     };
-    orion-linux = {
-      url = "github:DoublOne-Studios/orion-linux";
-      flake = false;
-    };
   };
 
   outputs =
     {
       flake-parts,
-      orion-linux,
       ...
     }@inputs:
     let
       sources = builtins.fromJSON (builtins.readFile ./sources.json);
-      date =
-        let
-          d = orion-linux.lastModifiedDate;
-        in
-        "${builtins.substring 0 4 d}-${builtins.substring 4 2 d}-${builtins.substring 6 2 d}";
     in
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = [
         "x86_64-linux"
         "aarch64-linux"
       ];
+
+      flake.overlays.default =
+        final: _prev:
+        let
+          reflect-cpp = final.callPackage ./reflect-cpp.nix {
+            inherit (sources.reflect-cpp) version hash;
+          };
+        in
+        {
+          orion-browser = final.callPackage ./orion-browser.nix {
+            inherit reflect-cpp;
+            inherit (sources.orion-browser) version tag hash;
+          };
+        };
+
       perSystem =
         { pkgs, ... }:
         let
@@ -40,8 +45,16 @@
           };
           orion-browser = pkgs.callPackage ./orion-browser.nix {
             inherit reflect-cpp;
-            src = orion-linux;
-            version = "${sources.orion-browser.version}-unstable-${date}";
+            inherit (sources.orion-browser) version tag hash;
+          };
+          update = pkgs.writeShellApplication {
+            name = "update-orion-sources";
+            runtimeInputs = [
+              pkgs.coreutils
+              pkgs.curl
+              pkgs.jq
+            ];
+            text = builtins.readFile ./update.sh;
           };
         in
         {
@@ -49,9 +62,18 @@
             inherit orion-browser reflect-cpp;
             default = orion-browser;
           };
-          apps.default = {
-            type = "app";
-            program = pkgs.lib.getExe orion-browser;
+          checks.update-script = update;
+          apps = {
+            default = {
+              type = "app";
+              program = pkgs.lib.getExe orion-browser;
+              meta.description = "Launch Orion Browser";
+            };
+            update = {
+              type = "app";
+              program = pkgs.lib.getExe update;
+              meta.description = "Update sources.json from upstream releases";
+            };
           };
         };
     };

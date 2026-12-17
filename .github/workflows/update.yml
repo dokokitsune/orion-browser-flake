@@ -1,0 +1,152 @@
+name: Update Orion Browser
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Re-fetch hashes even if version is unchanged"
+        type: boolean
+        default: false
+      update_reflect_cpp:
+        description: "Also check for getml/reflect-cpp updates"
+        type: boolean
+        default: false
+
+concurrency:
+  group: update-orion
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: DeterminateSystems/determinate-nix-action@v3
+
+      - name: Enable Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Update sources.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE: ${{ inputs.force == true }}
+          UPDATE_REFLECT_CPP: ${{ inputs.update_reflect_cpp == true }}
+        run: |
+          args=()
+          if [ "$FORCE" = "true" ]; then
+            args+=(--force)
+          fi
+          if [ "$UPDATE_REFLECT_CPP" = "true" ]; then
+            args+=(--reflect-cpp)
+          fi
+          if [ "${#args[@]}" -gt 0 ]; then
+            nix run .#update -- "${args[@]}"
+          else
+            nix run .#update
+          fi
+
+      - name: Check for changes
+        id: diff
+        run: |
+          if git diff --quiet sources.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          old_orion="$(git show HEAD:sources.json | jq -r '.["orion-browser"].version')"
+          new_orion="$(jq -r '.["orion-browser"].version' sources.json)"
+          tag="$(jq -r '.["orion-browser"].tag' sources.json)"
+          old_reflect="$(git show HEAD:sources.json | jq -r '.["reflect-cpp"].version')"
+          new_reflect="$(jq -r '.["reflect-cpp"].version' sources.json)"
+
+          orion_changed=false
+          reflect_changed=false
+          if [ "$old_orion" != "$new_orion" ]; then
+            orion_changed=true
+          fi
+          if [ "$old_reflect" != "$new_reflect" ]; then
+            reflect_changed=true
+          fi
+
+          if [ "$orion_changed" = "true" ]; then
+            title="orion-browser: ${old_orion} -> ${new_orion}"
+          elif [ "$reflect_changed" = "true" ]; then
+            title="reflect-cpp: ${old_reflect} -> ${new_reflect}"
+          else
+            title="chore: refresh sources.json"
+          fi
+
+          {
+            echo "changed=true"
+            echo "orion_changed=${orion_changed}"
+            echo "reflect_changed=${reflect_changed}"
+            echo "title=${title}"
+            echo "tag=${tag}"
+            echo "version=${new_orion}"
+            echo "reflect_version=${new_reflect}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build orion-browser
+        if: steps.diff.outputs.changed == 'true'
+        id: build
+        continue-on-error: true
+        run: nix build .#orion-browser --no-link
+
+      - name: Format PR body
+        if: steps.diff.outputs.changed == 'true'
+        id: pr
+        env:
+          TAG: ${{ steps.diff.outputs.tag }}
+          ORION_CHANGED: ${{ steps.diff.outputs.orion_changed }}
+          REFLECT_CHANGED: ${{ steps.diff.outputs.reflect_changed }}
+          REFLECT_VERSION: ${{ steps.diff.outputs.reflect_version }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$BUILD_OUTCOME" = "success" ]; then
+            status="Passed"
+          else
+            status="Failed — check [workflow logs](${RUN_URL}) (upstream CMake patches may need updating)"
+          fi
+
+          {
+            echo "body<<EOF"
+            echo "Automated update to \`sources.json\`:"
+            echo ""
+            if [ "$ORION_CHANGED" = "true" ]; then
+              echo "- **orion-browser**: [DoublOne-Studios/orion-linux \`${TAG}\`](https://github.com/DoublOne-Studios/orion-linux/releases/tag/${TAG})"
+            fi
+            if [ "$REFLECT_CHANGED" = "true" ]; then
+              echo "- **reflect-cpp**: [getml/reflect-cpp \`v${REFLECT_VERSION}\`](https://github.com/getml/reflect-cpp/releases/tag/v${REFLECT_VERSION})"
+            fi
+            echo "- \`nix build .#orion-browser\`: **${status}**"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create Pull Request
+        if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: auto-update/orion-browser
+          delete-branch: true
+          commit-message: ${{ steps.diff.outputs.title }}
+          title: ${{ steps.diff.outputs.title }}
+          body: ${{ steps.pr.outputs.body }}
+
+      - name: Fail job if build failed
+        if: steps.diff.outputs.changed == 'true' && steps.build.outcome != 'success'
+        run: |
+          echo "orion-browser failed to build for ${TAG}. A PR was still opened so patches can be updated on its branch." >&2
+          exit 1
+        env:
+          TAG: ${{ steps.diff.outputs.tag }}

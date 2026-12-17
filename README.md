@@ -63,12 +63,23 @@ nix run --override-input nixpkgs nixpkgs github:dokokitsune/orion-browser-flake
 
 - `packages.<system>.default` / `packages.<system>.orion-browser`: Orion Browser built from source, providing the `orion-browser` binary, `com.kagi.Orion.native` desktop entry, and icons.
 - `packages.<system>.reflect-cpp`: `reflect-cpp` C++20 serialization library packaged as a build dependency.
+- `overlays.default`: Adds `orion-browser` to `pkgs`.
 - `apps.<system>.default`: Launches `orion-browser`.
+- `apps.<system>.update`: Updates `sources.json` to the latest upstream release.
 
 ## Updating
 
-Upstream source is tracked via the `orion-linux` flake input, and version metadata is stored in `sources.json` (with the commit date appended automatically). To pull the latest upstream commit:
+Upstream versions and hashes are tracked in `sources.json` and checked automatically every 6 hours by `.github/workflows/update.yml`, which builds `orion-browser` and opens a pull request when DoublOne Studios publishes a new release.
+
+To update locally:
 
 ```bash
-nix flake update orion-linux
+nix run .#update
+nix build
+```
+
+You can also pass `--reflect-cpp` (or `--all`) to check `getml/reflect-cpp` updates, or `--force` to re-fetch hashes:
+
+```bash
+nix run .#update -- --all
 ```

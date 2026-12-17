@@ -1,8 +1,10 @@
 {
   lib,
   stdenv,
-  src,
+  fetchFromGitHub,
   version,
+  tag,
+  hash,
   cmake,
   ninja,
   pkg-config,
@@ -38,9 +40,15 @@
 let
   appId = "com.kagi.Orion.native";
 in
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "orion-browser";
-  inherit version src;
+  inherit version;
+
+  src = fetchFromGitHub {
+    owner = "DoublOne-Studios";
+    repo = "orion-linux";
+    inherit tag hash;
+  };
 
   strictDeps = true;
 
@@ -74,8 +82,6 @@ stdenv.mkDerivation {
     libzip
     pugixml
     reflect-cpp
-    adwaita-icon-theme
-    hicolor-icon-theme
     gst_all_1.gstreamer
     gst_all_1.gst-plugins-base
     gst_all_1.gst-plugins-good
@@ -85,6 +91,11 @@ stdenv.mkDerivation {
   ];
 
   postPatch = ''
+    # Keep the native app ID used by existing profiles and keyring entries.
+    cat > UserManifest.cmake <<'EOF'
+    set(DEVELOPER_ID "com.kagi")
+    EOF
+
     # Use system blueprint-compiler instead of vendored python script
     substituteInPlace app/CMakeLists.txt \
       --replace-fail \
@@ -92,6 +103,7 @@ stdenv.mkDerivation {
         'blueprint-compiler'
 
     # Use system webkitgtk-6.0 when ORION_USE_SYSTEM_DEPS is enabled
+    test -f app/src/core_module/cmake/gtk/WebKit.cmake
     cat > app/src/core_module/cmake/gtk/WebKit.cmake <<'EOF'
     include(GNUInstallDirs)
     add_library(WebKit STATIC ''${WEBKIT_SOURCE_DIR}/../../cmake/dummy.cpp)
@@ -122,7 +134,7 @@ stdenv.mkDerivation {
 
     # Use standard CMake FindZLIB and pkg-config libuv when using system deps
     substituteInPlace app/src/core_module/common/CMakeLists.txt \
-      --replace-fail 'find_package(ZLIB CONFIG REQUIRED)' 'find_package(ZLIB REQUIRED)' \
+      --replace-fail 'find_package(ZLIB CONFIG REQUIRED COMPONENTS static)' 'find_package(ZLIB REQUIRED)' \
       --replace-fail 'find_package(libuv CONFIG REQUIRED)' \
         'find_package(PkgConfig REQUIRED)
     pkg_check_modules(LIBUV REQUIRED IMPORTED_TARGET libuv)
@@ -137,6 +149,8 @@ stdenv.mkDerivation {
     export GOCACHE="$TMPDIR/go-cache"
     export GOPATH="$TMPDIR/go"
     export CGO_ENABLED=0
+    export GOPROXY=off
+    export GOTOOLCHAIN=local
   '';
 
   cmakeFlags = [
@@ -160,12 +174,20 @@ stdenv.mkDerivation {
         "Network"
         "WebBrowser"
       ];
+      keywords = [
+        "Internet"
+        "WWW"
+        "Browser"
+        "Web"
+      ];
       mimeTypes = [
         "text/html"
         "text/xml"
         "application/xhtml+xml"
         "x-scheme-handler/http"
         "x-scheme-handler/https"
+        "x-scheme-handler/about"
+        "x-scheme-handler/unknown"
       ];
       startupWMClass = appId;
     })
@@ -174,14 +196,14 @@ stdenv.mkDerivation {
   postInstall = ''
     rm -f "$out/bin/app.gdbserver.sh"
     rm -rf "$out/include" "$out/lib/cmake" "$out/lib/lib_dummy_.a"
+    [ ! -d "$out/lib" ] || rmdir --ignore-fail-on-non-empty "$out/lib"
     ln -s oriongtk "$out/bin/orion-browser"
 
     # Install icons
-    install -Dm644 "$src/cmake/app_icon_16.png" "$out/share/icons/hicolor/16x16/apps/${appId}.png"
-    install -Dm644 "$src/cmake/app_icon_32.png" "$out/share/icons/hicolor/32x32/apps/${appId}.png"
-    install -Dm644 "$src/cmake/app_icon_64.png" "$out/share/icons/hicolor/64x64/apps/${appId}.png"
-    install -Dm644 "$src/cmake/app_icon_128.png" "$out/share/icons/hicolor/128x128/apps/${appId}.png"
-    install -Dm644 "$src/cmake/app_icon_256.png" "$out/share/icons/hicolor/256x256/apps/${appId}.png"
+    for size in 16 32 64 128 256; do
+      install -Dm644 "$src/cmake/app_icon_''${size}.png" \
+        "$out/share/icons/hicolor/''${size}x''${size}/apps/${appId}.png"
+    done
 
     # gobject-introspection is only needed at build time for blueprint-compiler;
     # clear GI_TYPELIB_PATH before preFixupPhases so wrapGAppsHook4 doesn't pull it into the runtime closure.
@@ -197,8 +219,10 @@ stdenv.mkDerivation {
   meta = {
     description = "Orion Web Browser for Linux built from source (DoublOne-Studios fork)";
     homepage = "https://github.com/DoublOne-Studios/orion-linux";
+    changelog = "https://github.com/DoublOne-Studios/orion-linux/releases/tag/${tag}";
     license = lib.licenses.asl20;
+    sourceProvenance = [ lib.sourceTypes.fromSource ];
     mainProgram = "orion-browser";
     platforms = lib.platforms.linux;
   };
-}
+})

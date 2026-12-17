@@ -36,27 +36,10 @@
         "type": "github"
       }
     },
-    "orion-linux": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1795596985,
-        "narHash": "sha256-+DkhFkYH9y1LYbEHDtUZj6sNx/0TE5TxAtih8O4eeLo=",
-        "owner": "DoublOne-Studios",
-        "repo": "orion-linux",
-        "rev": "3f041d912a86dc5d708afbba6d6d18f08f319f71",
-        "type": "github"
-      },
-      "original": {
-        "owner": "DoublOne-Studios",
-        "repo": "orion-linux",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
         "flake-parts": "flake-parts",
-        "nixpkgs": "nixpkgs",
-        "orion-linux": "orion-linux"
+        "nixpkgs": "nixpkgs"
       }
     }
   },
