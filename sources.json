@@ -1,8 +1,8 @@
 {
   "orion-browser": {
-    "version": "0.6.0-beta.1",
-    "tag": "v0.6.0-beta.1",
-    "hash": "sha256-A5vLC5hjyP8Xcbxlr9Empylq0DNOBJYkol8vm7GS24c="
+    "version": "0.6.1-beta.1",
+    "tag": "v0.6.1-beta.1",
+    "hash": "sha256-XdYacQP8NRyOmIYVnqZXIu8mvBJs2c82dYLvLoQvzFM="
   },
   "reflect-cpp": {
     "version": "0.27.1",
